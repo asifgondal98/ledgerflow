@@ -58,10 +58,12 @@ const toLine = (r: typeof payrollLines.$inferSelect, referredByName?: string): P
   sheetId: r.sheetId,
   staffId: r.staffId,
   unitsHours: r.unitsHours,
+  dwpHours: r.dwpHours,
   bankHolidayHours: r.bankHolidayHours,
   holidayEntitlement: r.holidayEntitlement,
   comment: r.comment,
   rate: r.rate,
+  dwpRate: r.dwpRate,
   uniformCost: r.uniformCost,
   fixedAmount: r.fixedAmount ?? null,
   holidayRate: r.holidayRate ?? null,
@@ -334,8 +336,8 @@ export const listPayrollSheets = createServerFn({ method: "POST" })
     const res = await db.execute(sql`
       SELECT s.id, s.company_id, s.month, s.status, s.notes,
              count(l.id)::int AS lines,
-             COALESCE(sum(l.units_hours + l.bank_holiday_hours), 0)::float AS total_hours,
-             COALESCE(sum(COALESCE(l.fixed_amount, round((l.units_hours + l.bank_holiday_hours) * l.rate + CASE WHEN l.holiday_rate IS NULL THEN 0 ELSE l.holiday_entitlement * l.holiday_rate END, 2))), 0)::float AS amount
+             COALESCE(sum(l.units_hours + l.dwp_hours + l.bank_holiday_hours), 0)::float AS total_hours,
+             COALESCE(sum(COALESCE(l.fixed_amount, round((l.units_hours + l.bank_holiday_hours) * l.rate + l.dwp_hours * l.dwp_rate + CASE WHEN l.holiday_rate IS NULL THEN 0 ELSE l.holiday_entitlement * l.holiday_rate END, 2))), 0)::float AS amount
       FROM payroll_sheets s LEFT JOIN payroll_lines l ON l.sheet_id = s.id
       WHERE s.company_id = ${data.companyId}
       GROUP BY s.id ORDER BY s.month DESC`);
@@ -648,10 +650,12 @@ const hoursNum = z.number().min(0).max(100000);
 const linePatch = z
   .object({
     unitsHours: hoursNum,
+    dwpHours: hoursNum,
     bankHolidayHours: hoursNum,
     holidayEntitlement: hoursNum,
     comment: z.string().trim().max(200),
     rate: z.number().min(0).max(10000),
+    dwpRate: z.number().min(0).max(10000),
     uniformCost: z.number().finite().min(0).max(1000000).multipleOf(0.01),
     fixedAmount: z.number().min(0).max(1000000).nullable(),
     holidayRate: z.number().min(0).max(10000).nullable(),
@@ -1071,10 +1075,12 @@ const importRow = z.object({
   name: z.string().trim().min(1).max(300),
   ni: z.string().max(60),
   unitsHours: importHours,
+  dwpHours: importHours.optional(),
   bankHolidayHours: importHours,
   holidayEntitlement: importHours,
   comment: z.string().trim().max(200),
   rate: z.number().min(0).max(10000).nullable(),
+  dwpRate: z.number().min(0).max(10000).nullable().optional(),
   fixedAmount: z.number().min(0).max(1000000).nullable().optional(),
   holidayRate: z.number().min(0).max(10000).nullable().optional(),
   dob: importDetailText,
@@ -1123,6 +1129,10 @@ export const importPayrollSheet = createServerFn({ method: "POST" })
       createMissing: z.boolean(),
       updateExisting: z.boolean(),
       fillDetails: z.boolean(),
+      /** File holds only NI + personal details (no hours): fill the people already on this sheet, touch nothing else. */
+      detailsOnly: z.boolean().optional(),
+      /** With detailsOnly: replace values that are already saved with the file's values. */
+      overwriteDetails: z.boolean().optional(),
       rows: z.array(importRow).max(1500),
     }),
   )
@@ -1134,6 +1144,11 @@ export const importPayrollSheet = createServerFn({ method: "POST" })
       data.createMissing && hasPermission(actor.role, actor.permissions, "staff", "create");
     const canFill =
       data.fillDetails && hasPermission(actor.role, actor.permissions, "staff", "edit");
+    const detailsOnly = data.detailsOnly === true;
+    const overwrite =
+      detailsOnly &&
+      data.overwriteDetails === true &&
+      hasPermission(actor.role, actor.permissions, "staff", "edit");
 
     const [staffRows, links, lines] = await Promise.all([
       db.select().from(payrollStaff),
@@ -1199,6 +1214,48 @@ export const importPayrollSheet = createServerFn({ method: "POST" })
         amount: 0,
       });
 
+      // ---- details-only file: fill the details of people already on this sheet, nothing else ----
+      if (detailsOnly) {
+        if (!person) {
+          out.push(blank(match));
+          continue;
+        }
+        if (!lineByStaff.has(person.id)) {
+          out.push(blank("notOnSheet"));
+          continue;
+        }
+        const dFills: Partial<Record<StaffDetailField, string>> = {};
+        if (canFill || overwrite) {
+          for (const f of STAFF_DETAIL_FIELDS) {
+            if (f === "contractStatus" || f === "employmentEndDate") continue; // per company
+            const value = cleanDetail(f, row[f]);
+            if (!value) continue;
+            if (!person[f] || (overwrite && person[f] !== value)) dFills[f] = value;
+          }
+        }
+        const dKeys = Object.keys(dFills) as StaffDetailField[];
+        if (dKeys.length > 0) {
+          totals.filledStaff++;
+          totals.filledFields += dKeys.length;
+        } else totals.unchanged++;
+        out.push({ ...blank("matched"), fills: dKeys.length });
+        if (data.apply && dKeys.length > 0) {
+          const set: Record<string, unknown> = {};
+          for (const [f, v] of Object.entries(dFills)) {
+            const column = payrollStaff[f as StaffDetailField];
+            set[f] = overwrite
+              ? v
+              : sql`CASE WHEN ${column} IS NULL OR ${column} = '' THEN ${v}::text ELSE ${column} END`;
+          }
+          await db
+            .update(payrollStaff)
+            .set(set as PgUpdateSetSource<typeof payrollStaff>)
+            .where(eq(payrollStaff.id, person.id));
+          applied++;
+        }
+        continue;
+      }
+
       const willCreate = !person && match === "notFound" && canCreate;
       if (!person && !willCreate) {
         out.push(blank(match));
@@ -1210,12 +1267,15 @@ export const importPayrollSheet = createServerFn({ method: "POST" })
       const link = person ? linkByStaff.get(person.id) : undefined;
       const fileUnits = row.unitsHours;
       const fileBh = row.bankHolidayHours;
+      const fileDwp = row.dwpHours ?? null;
       let action: PayrollImportRowResult["line"];
       let units: number;
       let bh: number;
       let entitlement: number;
       let comment: string;
       let rate: number;
+      let dwpHours: number;
+      let dwpRate: number;
       let fixed: number | null;
       let holidayRate: number | null;
       if (existing) {
@@ -1224,9 +1284,13 @@ export const importPayrollSheet = createServerFn({ method: "POST" })
         entitlement = row.holidayEntitlement ?? existing.holidayEntitlement;
         comment = row.comment || existing.comment;
         rate = row.rate ?? existing.rate;
+        // a file without DWP columns never touches the DWP hours / rate already on the line
+        dwpHours = fileDwp ?? existing.dwpHours;
+        dwpRate = row.dwpRate ?? existing.dwpRate;
         // a file row with hours is an hourly line; a file row without hours may be a fixed-pay line
         fixed =
-          row.fixedAmount ?? (fileUnits !== null || fileBh !== null ? null : existing.fixedAmount);
+          row.fixedAmount ??
+          (fileUnits !== null || fileBh !== null || fileDwp !== null ? null : existing.fixedAmount);
         holidayRate = row.holidayRate ?? existing.holidayRate;
         if (!data.updateExisting) {
           action = "skip";
@@ -1235,6 +1299,8 @@ export const importPayrollSheet = createServerFn({ method: "POST" })
           entitlement = existing.holidayEntitlement;
           comment = existing.comment;
           rate = existing.rate;
+          dwpHours = existing.dwpHours;
+          dwpRate = existing.dwpRate;
           fixed = existing.fixedAmount;
           holidayRate = existing.holidayRate;
         } else if (
@@ -1243,6 +1309,8 @@ export const importPayrollSheet = createServerFn({ method: "POST" })
           entitlement === existing.holidayEntitlement &&
           comment === existing.comment &&
           rate === existing.rate &&
+          dwpHours === existing.dwpHours &&
+          dwpRate === existing.dwpRate &&
           fixed === existing.fixedAmount &&
           holidayRate === existing.holidayRate
         ) {
@@ -1255,11 +1323,15 @@ export const importPayrollSheet = createServerFn({ method: "POST" })
         entitlement = row.holidayEntitlement ?? 0;
         comment = row.comment;
         rate = row.rate ?? link?.rate ?? company.defaultRate;
+        dwpHours = fileDwp ?? 0;
+        dwpRate = row.dwpRate ?? 0;
         fixed = row.fixedAmount ?? null;
         holidayRate = row.holidayRate ?? null;
       }
       const { totalHours, amount } = lineTotals({
         unitsHours: units,
+        dwpHours,
+        dwpRate,
         bankHolidayHours: bh,
         holidayEntitlement: entitlement,
         rate,
@@ -1283,7 +1355,11 @@ export const importPayrollSheet = createServerFn({ method: "POST" })
         totals[action === "add" ? "added" : "updated"]++;
         totals.writtenHours = round2(totals.writtenHours + totalHours);
         totals.writtenAmount = round2(totals.writtenAmount + amount);
-        if (rate === 0 && fixed === null) totals.noRate++;
+        if (
+          fixed === null &&
+          ((rate === 0 && (dwpHours === 0 || units + bh > 0)) || (dwpHours > 0 && dwpRate === 0))
+        )
+          totals.noRate++;
       } else if (action === "unchanged") totals.unchanged++;
       else totals.skipped++;
       if (willCreate) totals.created++;
@@ -1367,10 +1443,12 @@ export const importPayrollSheet = createServerFn({ method: "POST" })
             sheetId: sheet.id,
             staffId: staff.id,
             unitsHours: units,
+            dwpHours,
             bankHolidayHours: bh,
             holidayEntitlement: entitlement,
             comment,
             rate,
+            dwpRate,
             fixedAmount: fixed,
             holidayRate,
           })
@@ -1380,10 +1458,12 @@ export const importPayrollSheet = createServerFn({ method: "POST" })
           .update(payrollLines)
           .set({
             unitsHours: units,
+            dwpHours,
             bankHolidayHours: bh,
             holidayEntitlement: entitlement,
             comment,
             rate,
+            dwpRate,
             fixedAmount: fixed,
             holidayRate,
           })
@@ -1414,7 +1494,9 @@ export const importPayrollSheet = createServerFn({ method: "POST" })
         entityId: sheet.id,
         label: `${await sheetLabel(sheet)} — Excel import`,
         // counts only — never names, NI or bank values
-        details: `${totals.added} added, ${totals.updated} updated, ${totals.created} new staff, ${totals.filledFields} empty staff fields filled`,
+        details: detailsOnly
+          ? `details-only import: ${totals.filledFields} staff fields filled${overwrite ? " (overwrite on)" : ""}`
+          : `${totals.added} added, ${totals.updated} updated, ${totals.created} new staff, ${totals.filledFields} empty staff fields filled`,
       });
     }
 

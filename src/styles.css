@@ -299,6 +299,12 @@ div.min-h-screen.bg-background:has(> aside.sidebar-shell) {
   --lf-sidebar-w: 15rem;
   --lf-rail-w: 1.5rem;
   --lf-gap: 0.75rem;
+  /* One toolbar height (filters, small buttons), one form height, one row-action size. */
+  --lf-h-toolbar: 1.875rem;
+  --lf-h-form: 2.25rem;
+  --lf-h-row-action: 1.75rem;
+  --lf-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --lf-sidebar-ms: 180ms;
 }
 
 .lf-shell {
@@ -320,10 +326,11 @@ div.min-h-screen.bg-background:has(> aside.sidebar-shell) {
   border: 1px solid oklch(1 0 0 / 0.09);
   overflow: hidden;
   transform: translateX(-105%);
+  contain: layout paint style;
   transition:
-    width 0.3s ease,
-    transform 0.3s ease,
-    border-radius 0.3s ease;
+    width var(--lf-sidebar-ms) var(--lf-ease),
+    transform var(--lf-sidebar-ms) var(--lf-ease),
+    border-radius var(--lf-sidebar-ms) var(--lf-ease);
 }
 
 .lf-sidebar[data-open="true"] {
@@ -619,7 +626,6 @@ div.min-h-screen.bg-background:has(> aside.sidebar-shell) {
   min-width: 0;
   flex: 1;
   flex-direction: column;
-  transition: padding-left 0.3s ease;
 }
 
 .lf-header {
@@ -897,7 +903,18 @@ div.min-h-screen.bg-background:has(> aside.sidebar-shell) {
   .lf-shell[data-collapsed="true"] .lf-profile-text,
   .lf-shell[data-collapsed="true"] .lf-profile-caret,
   .lf-shell[data-collapsed="true"] .lf-profile-out {
-    display: none;
+    /* Fade out and leave the flow (no display:none), so they cost no layout while the
+       capsule animates and come back smoothly. */
+    position: absolute;
+    width: 0;
+    overflow: hidden;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    white-space: nowrap;
+    transition:
+      opacity 0.1s ease,
+      visibility 0s linear 0.1s;
   }
 
   .lf-shell[data-collapsed="true"] .lf-sep {
@@ -2423,5 +2440,2690 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   /* Settings and other form-style panels: roomier, calmer section bodies. */
   .lf-main .panel > header + div {
     scroll-margin-top: 4rem;
+  }
+}
+
+
+/* ==========================================================================
+   Filter bars on EVERY route (look/layout only, no behaviour change).
+   - Controls are small and equal height (2rem) and sit on ONE line whenever
+     the screen is wide enough.
+   - If they have to wrap, each control grows (flex-grow) so every line is
+     completely filled edge to edge: no empty gap at the end of a line.
+   - Pure CSS via :has(), so it covers all routes without editing each page.
+   Unlayered and last on purpose, so it wins over Tailwind utility widths.
+   ========================================================================== */
+@media screen {
+  .lf-main div.flex.flex-wrap:has(> button[role="combobox"], > input[type="date"], > input[type="month"]),
+  .lf-main .lf-filterbar {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  /* Selects + date inputs: small, equal, stretch to fill the line. */
+  .lf-main div.flex.flex-wrap:has(> button[role="combobox"], > input[type="date"], > input[type="month"]) > button[role="combobox"],
+  .lf-main div.flex.flex-wrap:has(> button[role="combobox"], > input[type="date"], > input[type="month"]) > input[type="date"],
+  .lf-main div.flex.flex-wrap:has(> button[role="combobox"], > input[type="date"], > input[type="month"]) > input[type="month"],
+  .lf-main .lf-filterbar > button[role="combobox"],
+  .lf-main .lf-filterbar > input[type="date"],
+  .lf-main .lf-filterbar > input[type="month"] {
+    flex: 1 1 7rem;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    height: var(--lf-h-toolbar);
+    padding-block: 0;
+    font-size: 0.78rem;
+    border-radius: 999px;
+    padding-inline: 0.8rem;
+  }
+
+  /* Date inputs need a little more room for "mm/dd/yyyy" + the picker icon. */
+  .lf-main div.flex.flex-wrap:has(> button[role="combobox"], > input[type="date"], > input[type="month"]) > input[type="date"],
+  .lf-main div.flex.flex-wrap:has(> button[role="combobox"], > input[type="date"], > input[type="month"]) > input[type="month"],
+  .lf-main .lf-filterbar > input[type="date"],
+  .lf-main .lf-filterbar > input[type="month"] {
+    flex-basis: 8.25rem;
+  }
+
+  /* Search box: wider than the others, but it also stretches (no max-width cap). */
+  .lf-main div.flex.flex-wrap:has(> button[role="combobox"], > input[type="date"], > input[type="month"]) > .relative:has(> input),
+  .lf-main .lf-filterbar > .relative:has(> input) {
+    flex: 1.6 1 9rem;
+    min-width: 0;
+    max-width: none;
+    width: auto;
+  }
+
+  .lf-main div.flex.flex-wrap:has(> button[role="combobox"], > input[type="date"], > input[type="month"]) > .relative:has(> input) > input,
+  .lf-main .lf-filterbar > .relative:has(> input) > input {
+    width: 100%;
+    height: var(--lf-h-toolbar);
+    border-radius: 999px;
+    padding-left: 2rem;
+    font-size: 0.78rem;
+  }
+
+  /* Select text never pushes the control wider: it is cut with an ellipsis. */
+  .lf-main button[role="combobox"] > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Buttons inside a filter row (Clear, Export...) keep their natural size. */
+  .lf-main div.flex.flex-wrap:has(> button[role="combobox"], > input[type="date"], > input[type="month"]) > button:not([role="combobox"]),
+  .lf-main div.flex.flex-wrap:has(> button[role="combobox"], > input[type="date"], > input[type="month"]) > a,
+  .lf-main .lf-filterbar > button:not([role="combobox"]),
+  .lf-main .lf-filterbar > a {
+    flex: 0 0 auto;
+  }
+
+  /* Phones: search takes a full line, the rest pair up two per line, no gaps. */
+  @media (max-width: 639px) {
+    .lf-main div.flex.flex-wrap:has(> button[role="combobox"], > input[type="date"], > input[type="month"]) > .relative:has(> input),
+    .lf-main .lf-filterbar > .relative:has(> input) {
+      flex: 1 1 100%;
+    }
+
+    .lf-main div.flex.flex-wrap:has(> button[role="combobox"], > input[type="date"], > input[type="month"]) > button[role="combobox"],
+    .lf-main div.flex.flex-wrap:has(> button[role="combobox"], > input[type="date"], > input[type="month"]) > input[type="date"],
+    .lf-main div.flex.flex-wrap:has(> button[role="combobox"], > input[type="date"], > input[type="month"]) > input[type="month"],
+    .lf-main .lf-filterbar > button[role="combobox"],
+    .lf-main .lf-filterbar > input[type="date"],
+    .lf-main .lf-filterbar > input[type="month"] {
+      flex: 1 1 calc(50% - 0.25rem);
+    }
+  }
+}
+
+/* ==========================================================================
+   Liquid-glass buttons (look only). Button variants get the `lf-btn` classes
+   in components/ui/button.tsx. Raised, wet-glass look: top highlight, soft
+   gloss, inner depth at the bottom and a coloured glow underneath.
+   ========================================================================== */
+@media screen {
+  .lf-btn {
+    position: relative;
+    isolation: isolate;
+    border-radius: 999px;
+    letter-spacing: 0.005em;
+    transition:
+      background 0.2s ease,
+      border-color 0.2s ease,
+      box-shadow 0.2s ease,
+      transform 0.15s cubic-bezier(0.2, 0.8, 0.2, 1),
+      filter 0.2s ease;
+  }
+
+  /* Gloss: a soft white sheen over the top half of the button. */
+  .lf-btn::before {
+    content: "";
+    position: absolute;
+    inset: 1px 1px 48% 1px;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(180deg, oklch(1 0 0 / 0.34), oklch(1 0 0 / 0.04));
+    opacity: 0.9;
+    transition: opacity 0.2s ease;
+  }
+
+  .lf-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+
+  .lf-btn:active:not(:disabled) {
+    transform: translateY(0) scale(0.985);
+  }
+
+  /* Primary: mint liquid. */
+  .lf-btn-default {
+    color: oklch(0.14 0.04 195);
+    border: 1px solid oklch(1 0 0 / 0.38);
+    background-image: linear-gradient(180deg, oklch(0.84 0.15 168) 0%, oklch(0.72 0.15 170) 48%, oklch(0.62 0.14 176) 100%);
+    background-color: oklch(0.72 0.15 170);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.6),
+      inset 0 -9px 14px -8px oklch(0.38 0.1 178 / 0.65),
+      0 10px 22px -10px oklch(0.74 0.15 170 / 0.75),
+      0 1px 2px oklch(0 0 0 / 0.35);
+    text-shadow: 0 1px 0 oklch(1 0 0 / 0.28);
+  }
+
+  .lf-btn-default:hover:not(:disabled) {
+    filter: brightness(1.07) saturate(1.08);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.7),
+      inset 0 -9px 14px -8px oklch(0.38 0.1 178 / 0.65),
+      0 14px 28px -10px oklch(0.78 0.16 170 / 0.9),
+      0 1px 2px oklch(0 0 0 / 0.35);
+  }
+
+  .lf-btn-default:active:not(:disabled) {
+    box-shadow:
+      inset 0 2px 6px oklch(0.3 0.08 178 / 0.55),
+      0 4px 10px -6px oklch(0.74 0.15 170 / 0.6);
+  }
+
+  /* Outline + secondary: clear frosted glass. */
+  .lf-btn-outline,
+  .lf-btn-secondary {
+    color: var(--foreground);
+    border: 1px solid oklch(1 0 0 / 0.2);
+    background-color: oklch(1 0 0 / 0.07);
+    background-image: linear-gradient(180deg, oklch(1 0 0 / 0.13), oklch(1 0 0 / 0.02));
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.28),
+      inset 0 -8px 12px -9px oklch(0 0 0 / 0.5),
+      0 8px 18px -12px oklch(0 0 0 / 0.75);
+  }
+
+  .lf-btn-outline:hover:not(:disabled),
+  .lf-btn-secondary:hover:not(:disabled) {
+    color: oklch(0.97 0.02 175);
+    border-color: oklch(0.78 0.14 170 / 0.55);
+    background-color: oklch(0.74 0.15 170 / 0.14);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.38),
+      inset 0 -8px 12px -9px oklch(0 0 0 / 0.45),
+      0 0 0 3px oklch(0.74 0.15 170 / 0.1),
+      0 12px 24px -12px oklch(0.74 0.15 170 / 0.55);
+  }
+
+  .lf-btn-outline:active:not(:disabled),
+  .lf-btn-secondary:active:not(:disabled) {
+    box-shadow:
+      inset 0 2px 6px oklch(0 0 0 / 0.45),
+      0 3px 8px -6px oklch(0 0 0 / 0.6);
+  }
+
+  /* Destructive: red liquid. */
+  .lf-btn-destructive {
+    color: oklch(0.99 0.004 25);
+    border: 1px solid oklch(1 0 0 / 0.3);
+    background-image: linear-gradient(180deg, oklch(0.72 0.2 25) 0%, oklch(0.6 0.21 25) 52%, oklch(0.5 0.19 25) 100%);
+    background-color: oklch(0.6 0.21 25);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.45),
+      inset 0 -9px 14px -8px oklch(0.3 0.12 25 / 0.7),
+      0 10px 22px -10px oklch(0.64 0.21 25 / 0.7),
+      0 1px 2px oklch(0 0 0 / 0.35);
+  }
+
+  .lf-btn-destructive:hover:not(:disabled) {
+    filter: brightness(1.08) saturate(1.05);
+  }
+
+  .lf-btn-destructive:active:not(:disabled) {
+    box-shadow: inset 0 2px 6px oklch(0.25 0.1 25 / 0.6);
+  }
+
+  /* Ghost: no fill at rest, a glass bubble on hover. */
+  .lf-btn-ghost {
+    border: 1px solid transparent;
+  }
+
+  .lf-btn-ghost::before {
+    opacity: 0;
+  }
+
+  .lf-btn-ghost:hover:not(:disabled) {
+    border-color: oklch(1 0 0 / 0.16);
+    background-color: oklch(1 0 0 / 0.07);
+    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.2);
+  }
+
+  .lf-btn-ghost:hover:not(:disabled)::before {
+    opacity: 0.7;
+  }
+
+  /* Link variant is plain text: no gloss, no pill. */
+  .lf-btn-link {
+    border-radius: 0.375rem;
+  }
+
+  .lf-btn-link::before {
+    display: none;
+  }
+
+  .lf-btn-link:hover:not(:disabled) {
+    transform: none;
+  }
+
+  .lf-btn:disabled {
+    filter: saturate(0.6);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lf-btn,
+    .lf-btn:hover:not(:disabled),
+    .lf-btn:active:not(:disabled) {
+      transition: none;
+      transform: none;
+    }
+  }
+}
+
+
+/* ==========================================================================
+   SCREEN-ONLY UI POLISH (look only).
+   Everything below lives inside `@media screen` and is scoped to the app
+   (.lf-main / .lf-login). Print, PDF and export output is NOT touched:
+   no print rule, no document component and no export code is changed here.
+   Blur is kept small and only on a few surfaces (stat cards, hero, login,
+   dialogs) so scrolling stays smooth.
+   ========================================================================== */
+@media screen {
+  :root {
+    --lf-glass-edge: oklch(1 0 0 / 0.16);
+    --lf-glass-fill: linear-gradient(155deg, oklch(1 0 0 / 0.11) 0%, oklch(1 0 0 / 0.025) 55%, oklch(0.75 0.08 185 / 0.04) 100%);
+    --lf-glow: oklch(0.74 0.15 170 / 0.55);
+  }
+
+  /* ---------- Page headings (every route) ---------- */
+  .lf-main h1.text-xl {
+    font-size: clamp(1.25rem, 1.2rem + 0.5vw, 1.6rem);
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    line-height: 1.15;
+    background: linear-gradient(90deg, oklch(0.98 0.01 175) 0%, oklch(0.86 0.07 178) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .lf-main h1.text-xl + p {
+    max-width: 62ch;
+  }
+
+  .lf-pagehead {
+    position: relative;
+    padding-bottom: 0.15rem;
+  }
+
+  /* Selects that must keep a fixed width (not stretch like filter-bar selects). */
+  .lf-main button[role="combobox"].lf-fixed-select {
+    flex: 0 0 auto !important;
+    width: 11rem !important;
+    max-width: 100%;
+    height: 2.25rem !important;
+    border-radius: 999px !important;
+  }
+
+  /* ---------- Panels: brighter glass edge, soft top light ---------- */
+  .lf-main .panel {
+    border-radius: 1.15rem;
+    border-color: oklch(1 0 0 / 0.12);
+    background-color: oklch(0.2 0.032 195 / 0.62);
+    background-image: var(--lf-glass-fill);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.14),
+      inset 0 0 0 1px oklch(1 0 0 / 0.02),
+      0 18px 44px -26px oklch(0 0 0 / 0.8);
+  }
+
+  .lf-main .panel > header {
+    background-image: linear-gradient(180deg, oklch(1 0 0 / 0.07), oklch(1 0 0 / 0.015));
+    border-bottom-color: oklch(1 0 0 / 0.09);
+  }
+
+  /* ---------- Stat / summary cards: iPhone-style frosted glass ---------- */
+  .lf-main .panel-interactive {
+    border-radius: 1.1rem;
+    -webkit-backdrop-filter: blur(10px) saturate(150%);
+    backdrop-filter: blur(10px) saturate(150%);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.22),
+      inset 0 -14px 24px -18px oklch(0 0 0 / 0.5),
+      0 18px 36px -22px oklch(0 0 0 / 0.8);
+  }
+
+  .lf-main .panel-interactive::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(120% 70% at 12% -10%, oklch(1 0 0 / 0.16), transparent 60%);
+  }
+
+  .lf-main .panel-interactive:hover {
+    transform: translateY(-2px);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.3),
+      inset 0 -14px 24px -18px oklch(0 0 0 / 0.5),
+      0 24px 44px -22px oklch(0 0 0 / 0.85);
+  }
+
+  /* Stronger tone backgrounds so each card reads at a glance. */
+  .lf-main .panel-interactive[data-tone="default"] {
+    background-color: oklch(0.3 0.08 250 / 0.38);
+    background-image: linear-gradient(150deg, oklch(0.6 0.16 250 / 0.42) 0%, oklch(0.28 0.07 245 / 0.12) 78%);
+    border-color: oklch(0.72 0.14 250 / 0.42);
+  }
+
+  .lf-main .panel-interactive[data-tone="success"] {
+    background-color: oklch(0.3 0.07 168 / 0.38);
+    background-image: linear-gradient(150deg, oklch(0.62 0.15 165 / 0.4) 0%, oklch(0.28 0.06 175 / 0.12) 78%);
+    border-color: oklch(0.78 0.15 165 / 0.42);
+  }
+
+  .lf-main .panel-interactive[data-tone="warning"] {
+    background-color: oklch(0.34 0.07 80 / 0.38);
+    background-image: linear-gradient(150deg, oklch(0.72 0.15 78 / 0.38) 0%, oklch(0.32 0.06 78 / 0.1) 78%);
+    border-color: oklch(0.84 0.14 82 / 0.4);
+  }
+
+  .lf-main .panel-interactive[data-tone="danger"] {
+    background-color: oklch(0.3 0.09 25 / 0.4);
+    background-image: linear-gradient(150deg, oklch(0.6 0.2 25 / 0.42) 0%, oklch(0.27 0.08 25 / 0.12) 78%);
+    border-color: oklch(0.72 0.19 25 / 0.44);
+  }
+
+  /* ---------- Status pills: small glass capsules ---------- */
+  .lf-main span.rounded-full.border[class*="-soft"] {
+    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.18);
+    letter-spacing: 0.01em;
+  }
+
+  .lf-main span.rounded-full.border[class*="bg-success-soft"] {
+    background-image: linear-gradient(180deg, oklch(0.8 0.15 165 / 0.2), oklch(0.8 0.15 165 / 0.05));
+  }
+
+  .lf-main span.rounded-full.border[class*="bg-warning-soft"] {
+    background-image: linear-gradient(180deg, oklch(0.85 0.14 82 / 0.22), oklch(0.85 0.14 82 / 0.05));
+  }
+
+  .lf-main span.rounded-full.border[class*="bg-danger-soft"] {
+    background-image: linear-gradient(180deg, oklch(0.7 0.2 25 / 0.24), oklch(0.7 0.2 25 / 0.05));
+  }
+
+  /* ---------- Tables: calmer rows, clearer header ---------- */
+  .lf-main table tbody tr {
+    border-color: oklch(1 0 0 / 0.06);
+  }
+
+  .lf-main table tbody tr:nth-child(even) {
+    background-color: oklch(1 0 0 / 0.012);
+  }
+
+  .lf-main table thead th {
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    font-weight: 650;
+  }
+
+  /* ==========================================================================
+     TIMESHEET CHECK (list + sheet detail)
+     ========================================================================== */
+
+  /* Summary cards: tighter, equal height, clear number. */
+  .lf-ts-summary .lf-stat,
+  .lf-ts-summary .panel-interactive {
+    min-height: 6.2rem;
+    padding: 0.85rem 1rem;
+  }
+
+  .lf-ts-summary .panel-interactive .num {
+    font-size: clamp(1.15rem, 1.1rem + 0.5vw, 1.5rem);
+    font-weight: 650;
+  }
+
+  /* Month checklist -> a row of step chips. */
+  .lf-ts-steps {
+    gap: 0.5rem;
+    padding: 0.55rem;
+    border-radius: 1rem;
+    border-color: oklch(1 0 0 / 0.1);
+    background-color: oklch(1 0 0 / 0.03);
+    background-image: var(--lf-glass-fill);
+    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.1);
+  }
+
+  .lf-ts-step {
+    gap: 0.5rem;
+    padding: 0.4rem 0.8rem 0.4rem 0.6rem;
+    border-radius: 999px;
+    border: 1px solid oklch(1 0 0 / 0.1);
+    background: oklch(1 0 0 / 0.04);
+    font-size: 0.8rem;
+  }
+
+  .lf-ts-step[data-done="true"] {
+    border-color: oklch(0.78 0.15 165 / 0.4);
+    background-image: linear-gradient(180deg, oklch(0.8 0.15 165 / 0.2), oklch(0.8 0.15 165 / 0.06));
+    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.16);
+  }
+
+  /* Explanation strip above the list. */
+  .lf-ts-note {
+    position: relative;
+    margin: 0.75rem;
+    padding: 0.7rem 0.9rem 0.7rem 1.1rem;
+    border: 1px solid oklch(0.72 0.13 235 / 0.25);
+    border-radius: 0.85rem;
+    background: linear-gradient(90deg, oklch(0.6 0.14 235 / 0.14), oklch(0.6 0.14 235 / 0.03));
+    line-height: 1.55;
+  }
+
+  .lf-ts-note::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.6rem;
+    bottom: 0.6rem;
+    width: 3px;
+    border-radius: 999px;
+    background: oklch(0.72 0.14 235);
+  }
+
+  /* Initials avatar. */
+  .lf-ts-avatar {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 2.3rem;
+    height: 2.3rem;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    color: oklch(0.14 0.04 195);
+    background-image: linear-gradient(160deg, oklch(0.86 0.13 170), oklch(0.66 0.14 178));
+    border: 1px solid oklch(1 0 0 / 0.4);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.55),
+      0 6px 14px -6px oklch(0.74 0.15 170 / 0.6);
+  }
+
+  /* Mobile cards. */
+  .lf-ts-cards {
+    display: grid;
+    gap: 0.75rem;
+    padding: 0.25rem 0.75rem 0.9rem;
+  }
+
+  .lf-ts-card {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid oklch(1 0 0 / 0.12);
+    border-radius: 1.05rem;
+    background-color: oklch(0.24 0.035 195 / 0.55);
+    background-image: var(--lf-glass-fill);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.14),
+      0 14px 28px -20px oklch(0 0 0 / 0.8);
+  }
+
+  .lf-ts-card::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    background: oklch(0.78 0.15 165);
+  }
+
+  .lf-ts-card[data-status="needs_review"]::before {
+    background: oklch(0.84 0.15 82);
+  }
+
+  .lf-ts-card[data-status="staff_not_found"]::before {
+    background: oklch(0.68 0.2 25);
+  }
+
+  .lf-ts-stats {
+    border: 1px solid oklch(1 0 0 / 0.08);
+    background-color: oklch(0 0 0 / 0.18);
+    border-radius: 0.8rem;
+  }
+
+  .lf-ts-stats dt {
+    font-size: 0.66rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .lf-ts-stats dd {
+    font-size: 0.92rem;
+  }
+
+  /* Desktop table: spacious rows with a coloured status edge. */
+  .lf-ts-table thead tr {
+    background-image: linear-gradient(180deg, oklch(1 0 0 / 0.07), oklch(1 0 0 / 0.02));
+  }
+
+  .lf-ts-table tbody td {
+    padding-block: 0.95rem;
+  }
+
+  .lf-main .lf-ts-table tbody tr.lf-ts-row > td:first-child {
+    box-shadow: inset 3px 0 0 oklch(0.78 0.15 165 / 0.9);
+  }
+
+  .lf-main .lf-ts-table tbody tr.lf-ts-row[data-status="needs_review"] > td:first-child {
+    box-shadow: inset 3px 0 0 oklch(0.84 0.15 82 / 0.95);
+  }
+
+  .lf-main .lf-ts-table tbody tr.lf-ts-row[data-status="staff_not_found"] > td:first-child {
+    box-shadow: inset 3px 0 0 oklch(0.68 0.2 25 / 0.95);
+  }
+
+  .lf-ts-row:hover {
+    background-color: oklch(0.75 0.08 178 / 0.07) !important;
+  }
+
+  /* ==========================================================================
+     OWNER OVERVIEW
+     ========================================================================== */
+  .lf-owner-head {
+    padding: 0.2rem 0 0.35rem;
+  }
+
+  .lf-owner-summary .panel-interactive {
+    min-height: 7.2rem;
+    padding: 1rem 1.1rem;
+  }
+
+  .lf-owner-summary .panel-interactive .num {
+    font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.65rem);
+    font-weight: 650;
+  }
+
+  .lf-owner-note {
+    border-radius: 1rem;
+    background-image: linear-gradient(90deg, oklch(0.82 0.14 82 / 0.16), oklch(0.82 0.14 82 / 0.04));
+    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.1);
+  }
+
+  /* Billed / received bars: liquid columns with a soft glow. */
+  .lf-chart-plot {
+    background-image:
+      repeating-linear-gradient(to top, transparent 0, transparent calc(25% - 1px), oklch(1 0 0 / 0.07) calc(25% - 1px), oklch(1 0 0 / 0.07) 25%);
+    border-bottom-color: oklch(1 0 0 / 0.18);
+    padding-inline: 0.25rem;
+  }
+
+  .lf-bar {
+    border-top-left-radius: 0.5rem;
+    border-top-right-radius: 0.5rem;
+    border: 1px solid oklch(1 0 0 / 0.28);
+    border-bottom: 0;
+    transition:
+      filter 0.2s ease,
+      transform 0.2s ease;
+    transform-origin: bottom;
+  }
+
+  .lf-bar:hover {
+    filter: brightness(1.15);
+    transform: scaleY(1.02);
+  }
+
+  .lf-bar-billed {
+    background-image: linear-gradient(180deg, oklch(0.86 0.14 170), oklch(0.62 0.14 178));
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.5),
+      0 0 18px -4px oklch(0.74 0.15 170 / 0.7);
+  }
+
+  .lf-bar-received {
+    background-image: linear-gradient(180deg, oklch(0.82 0.14 245), oklch(0.58 0.16 250));
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.5),
+      0 0 18px -4px oklch(0.68 0.16 250 / 0.7);
+  }
+
+  span.lf-bar-billed,
+  span.lf-bar-received {
+    display: inline-block;
+    border: 0;
+    box-shadow: none;
+  }
+
+  /* Progress tracks (ageing + margin bars). */
+  .lf-main div.h-1\.5.rounded-full.bg-muted {
+    height: 0.5rem;
+    background-color: oklch(1 0 0 / 0.07);
+    box-shadow: inset 0 1px 2px oklch(0 0 0 / 0.45);
+  }
+
+  .lf-main div.h-1\.5.rounded-full.bg-muted > div {
+    height: 100%;
+    background-image: linear-gradient(180deg, oklch(1 0 0 / 0.35), oklch(1 0 0 / 0) 70%);
+    box-shadow: 0 0 12px -2px currentColor;
+  }
+
+  /* ==========================================================================
+     DASHBOARD HERO
+     ========================================================================== */
+  .lf-main .panel:has(> .lf-hero) {
+    border-color: oklch(0.8 0.12 175 / 0.3);
+    background-color: oklch(0.22 0.04 192 / 0.7);
+    background-image:
+      radial-gradient(60% 140% at 100% 0%, oklch(0.62 0.14 175 / 0.4), transparent 62%),
+      radial-gradient(45% 120% at 0% 100%, oklch(0.5 0.12 235 / 0.28), transparent 65%),
+      var(--lf-glass-fill);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.2),
+      0 26px 60px -30px oklch(0.74 0.15 170 / 0.45);
+    -webkit-backdrop-filter: blur(10px) saturate(140%);
+    backdrop-filter: blur(10px) saturate(140%);
+  }
+
+  .lf-main .panel:has(> .lf-hero)::after {
+    content: "";
+    position: absolute;
+    left: 8%;
+    right: 8%;
+    bottom: 0;
+    height: 1px;
+    pointer-events: none;
+    background: linear-gradient(90deg, transparent, oklch(0.86 0.14 172 / 0.9), transparent);
+    background-size: 200% 100%;
+    animation: lf-sheen 6s linear infinite;
+  }
+
+  .lf-hero h2 {
+    background: linear-gradient(90deg, oklch(0.99 0.01 175), oklch(0.84 0.1 176));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  @keyframes lf-sheen {
+    from {
+      background-position: 200% 0;
+    }
+    to {
+      background-position: -200% 0;
+    }
+  }
+
+  /* ==========================================================================
+     LOGIN
+     ========================================================================== */
+  .lf-login {
+    position: relative;
+    display: grid;
+    min-height: 100vh;
+    overflow: hidden;
+    grid-template-columns: minmax(0, 1fr);
+    background-color: oklch(0.14 0.025 200);
+    color: var(--foreground);
+  }
+
+  .lf-login-bg {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(70% 60% at 0% 0%, oklch(0.34 0.08 178 / 0.65), transparent 65%),
+      radial-gradient(60% 55% at 100% 100%, oklch(0.3 0.08 235 / 0.5), transparent 65%),
+      linear-gradient(165deg, oklch(0.18 0.03 195), oklch(0.12 0.022 208));
+  }
+
+  .lf-login-aurora {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(70px);
+    opacity: 0.55;
+    will-change: transform;
+  }
+
+  .lf-login-aurora-a {
+    width: 34rem;
+    height: 34rem;
+    left: -8rem;
+    top: -10rem;
+    background: radial-gradient(circle, oklch(0.74 0.15 170 / 0.55), transparent 68%);
+    animation: lf-drift-a 22s ease-in-out infinite alternate;
+  }
+
+  .lf-login-aurora-b {
+    width: 30rem;
+    height: 30rem;
+    right: -6rem;
+    bottom: -8rem;
+    background: radial-gradient(circle, oklch(0.66 0.16 245 / 0.5), transparent 68%);
+    animation: lf-drift-b 26s ease-in-out infinite alternate;
+  }
+
+  .lf-login-grid {
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(oklch(1 0 0 / 0.035) 1px, transparent 1px),
+      linear-gradient(90deg, oklch(1 0 0 / 0.035) 1px, transparent 1px);
+    background-size: 44px 44px;
+    -webkit-mask-image: radial-gradient(ellipse at 30% 40%, #000 20%, transparent 75%);
+    mask-image: radial-gradient(ellipse at 30% 40%, #000 20%, transparent 75%);
+  }
+
+  @keyframes lf-drift-a {
+    to {
+      transform: translate3d(6rem, 4rem, 0) scale(1.1);
+    }
+  }
+
+  @keyframes lf-drift-b {
+    to {
+      transform: translate3d(-5rem, -3rem, 0) scale(1.08);
+    }
+  }
+
+  .lf-login-hero {
+    position: relative;
+    display: none;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 2rem;
+    padding: 3rem;
+  }
+
+  .lf-login-copy {
+    max-width: 34rem;
+  }
+
+  .lf-login-eyebrow {
+    margin-bottom: 1rem;
+    font-size: 0.72rem;
+    font-weight: 650;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: oklch(0.82 0.1 175);
+  }
+
+  .lf-login-copy h1 {
+    font-size: clamp(2.2rem, 1.4rem + 2vw, 3.2rem);
+    font-weight: 650;
+    line-height: 1.08;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+    background: linear-gradient(180deg, oklch(1 0 0), oklch(0.8 0.06 185));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .lf-login-lead {
+    margin-top: 1.1rem;
+    max-width: 28rem;
+    font-size: 1rem;
+    line-height: 1.7;
+    color: var(--login-panel-muted);
+  }
+
+  .lf-login-points {
+    display: grid;
+    gap: 0.7rem;
+    margin-top: 1.8rem;
+    list-style: none;
+    padding: 0;
+  }
+
+  .lf-login-points li {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: 0.9rem;
+    color: oklch(0.9 0.015 185);
+  }
+
+  .lf-login-points li > span {
+    display: inline-flex;
+    width: 2rem;
+    height: 2rem;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.7rem;
+    color: oklch(0.86 0.12 172);
+    border: 1px solid oklch(1 0 0 / 0.14);
+    background-image: linear-gradient(180deg, oklch(1 0 0 / 0.14), oklch(1 0 0 / 0.03));
+    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.2);
+  }
+
+  /* Decorative ledger preview: glass window with abstract rows and bars. */
+  .lf-login-preview {
+    width: min(100%, 25rem);
+    border: 1px solid oklch(1 0 0 / 0.16);
+    border-radius: 1.2rem;
+    background-image: linear-gradient(155deg, oklch(1 0 0 / 0.12), oklch(1 0 0 / 0.03));
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.22),
+      0 30px 60px -30px oklch(0 0 0 / 0.8);
+    -webkit-backdrop-filter: blur(14px) saturate(150%);
+    backdrop-filter: blur(14px) saturate(150%);
+    transform: rotate(-1.5deg);
+  }
+
+  .lf-login-preview-top {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.7rem 0.9rem;
+    border-bottom: 1px solid oklch(1 0 0 / 0.09);
+  }
+
+  .lf-login-preview-top i {
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 50%;
+    background: oklch(1 0 0 / 0.22);
+  }
+
+  .lf-login-preview-top b {
+    margin-left: auto;
+    width: 3.2rem;
+    height: 0.5rem;
+    border-radius: 999px;
+    background: oklch(0.78 0.15 170 / 0.65);
+  }
+
+  .lf-login-preview-body {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    gap: 1rem;
+    align-items: end;
+    padding: 1rem;
+  }
+
+  .lf-login-preview-rows {
+    display: grid;
+    gap: 0.6rem;
+  }
+
+  .lf-login-preview-rows span {
+    display: block;
+    height: 0.55rem;
+    border-radius: 999px;
+    background: oklch(1 0 0 / 0.14);
+  }
+
+  .lf-login-preview-bars {
+    display: flex;
+    height: 5rem;
+    align-items: flex-end;
+    gap: 0.3rem;
+  }
+
+  .lf-login-preview-bars em {
+    flex: 1;
+    border-radius: 0.3rem 0.3rem 0 0;
+    background-image: linear-gradient(180deg, oklch(0.84 0.14 170), oklch(0.6 0.14 178 / 0.7));
+    box-shadow: 0 0 14px -4px oklch(0.74 0.15 170 / 0.7);
+  }
+
+  .lf-login-foot {
+    font-size: 0.72rem;
+    color: var(--login-panel-muted);
+  }
+
+  .lf-login-side {
+    position: relative;
+    display: flex;
+    min-height: 100vh;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem 1.25rem;
+  }
+
+  .lf-login-card {
+    width: 100%;
+    max-width: 25rem;
+    padding: 2rem 1.75rem;
+    border: 1px solid oklch(1 0 0 / 0.16);
+    border-radius: 1.6rem;
+    background-color: oklch(0.2 0.03 195 / 0.55);
+    background-image: linear-gradient(155deg, oklch(1 0 0 / 0.12), oklch(1 0 0 / 0.025) 60%);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.24),
+      0 40px 90px -35px oklch(0 0 0 / 0.85),
+      0 0 0 1px oklch(0 0 0 / 0.2);
+    -webkit-backdrop-filter: blur(22px) saturate(160%);
+    backdrop-filter: blur(22px) saturate(160%);
+  }
+
+  .lf-login-mobile-brand {
+    margin-bottom: 1.8rem;
+  }
+
+  .lf-login-lock {
+    display: inline-flex;
+    width: 2.8rem;
+    height: 2.8rem;
+    margin-bottom: 1.1rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.95rem;
+    color: oklch(0.86 0.13 172);
+    border: 1px solid oklch(0.78 0.14 170 / 0.4);
+    background-image: linear-gradient(180deg, oklch(0.78 0.15 170 / 0.28), oklch(0.78 0.15 170 / 0.08));
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.3),
+      0 10px 24px -10px oklch(0.74 0.15 170 / 0.7);
+  }
+
+  .lf-login-input {
+    height: 2.75rem !important;
+    border-radius: 0.9rem !important;
+    font-size: 0.9rem !important;
+  }
+
+  .lf-login-eye {
+    position: absolute;
+    top: 50%;
+    right: 0.4rem;
+    display: inline-flex;
+    width: 2rem;
+    height: 2rem;
+    transform: translateY(-50%);
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.6rem;
+    color: var(--muted-foreground);
+    cursor: pointer;
+    transition:
+      color 0.15s ease,
+      background-color 0.15s ease;
+  }
+
+  .lf-login-eye:hover {
+    color: var(--foreground);
+    background-color: oklch(1 0 0 / 0.08);
+  }
+
+  .lf-login-secure {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    margin-top: 1.25rem;
+    font-size: 0.72rem;
+    color: var(--muted-foreground);
+  }
+
+  .lf-login-logo {
+    display: inline-flex;
+    width: 2.4rem;
+    height: 2.4rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.8rem;
+    font-size: 0.85rem;
+    font-weight: 750;
+    color: oklch(0.14 0.04 195);
+    border: 1px solid oklch(1 0 0 / 0.4);
+    background-image: linear-gradient(160deg, oklch(0.88 0.13 170), oklch(0.64 0.14 178));
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.6),
+      0 10px 22px -8px oklch(0.74 0.15 170 / 0.7);
+  }
+
+  @media (min-width: 1024px) {
+    .lf-login {
+      grid-template-columns: minmax(0, 1.15fr) minmax(26rem, 0.85fr);
+    }
+
+    .lf-login-hero {
+      display: flex;
+    }
+
+    .lf-login-mobile-brand {
+      display: none;
+    }
+
+    .lf-login-card {
+      padding: 2.4rem 2.1rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lf-login-aurora,
+    .lf-main .panel:has(> .lf-hero)::after {
+      animation: none;
+    }
+  }
+
+  /* ---------- Small screens ---------- */
+  @media (max-width: 639px) {
+    .lf-main .panel {
+      border-radius: 1rem;
+    }
+
+    .lf-ts-steps {
+      gap: 0.4rem;
+    }
+
+    .lf-ts-step {
+      width: 100%;
+    }
+  }
+}
+
+
+/* ==========================================================================
+   TONE-DOWN PASS (look only, screen only).
+   Softer, duller colours; no gradient headings; fonts limited to the weights
+   that are actually loaded (Inter 400-700); calmer Timesheet list; Login fits
+   one screen with no scrolling and fades in instead of popping in.
+   Placed last so it overrides the earlier polish blocks.
+   ========================================================================== */
+@media screen {
+  :root {
+    --lf-glass-fill: linear-gradient(155deg, oklch(1 0 0 / 0.07) 0%, oklch(1 0 0 / 0.015) 60%);
+  }
+
+  /* ---------- Fonts ---------- */
+  .lf-main h1.text-xl {
+    background: none;
+    -webkit-background-clip: border-box;
+    background-clip: border-box;
+    color: var(--foreground);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    font-size: clamp(1.2rem, 1.1rem + 0.5vw, 1.5rem);
+  }
+
+  .lf-hero h2 {
+    background: none;
+    -webkit-background-clip: border-box;
+    background-clip: border-box;
+    color: var(--foreground);
+  }
+
+  .lf-main table thead th {
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+  }
+
+  /* Card + table numbers: Inter with fixed-width digits instead of the mono face. */
+  .lf-ts-summary .num,
+  .lf-owner-summary .num,
+  .lf-ts-table .num,
+  .lf-ts-stats .num {
+    font-family: var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum";
+    letter-spacing: -0.005em;
+  }
+
+  .lf-ts-summary .panel-interactive .num,
+  .lf-owner-summary .panel-interactive .num {
+    font-weight: 600;
+    font-size: clamp(1.15rem, 1.05rem + 0.5vw, 1.5rem);
+  }
+
+  /* ---------- Panels and cards: quieter glass ---------- */
+  .lf-main .panel {
+    border-color: oklch(1 0 0 / 0.1);
+    background-color: oklch(0.2 0.025 195 / 0.6);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.09),
+      0 16px 38px -26px oklch(0 0 0 / 0.75);
+  }
+
+  .lf-main .panel-interactive {
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.12),
+      0 14px 30px -22px oklch(0 0 0 / 0.75);
+  }
+
+  .lf-main .panel-interactive::after {
+    background: radial-gradient(120% 70% at 12% -10%, oklch(1 0 0 / 0.07), transparent 60%);
+  }
+
+  .lf-main .panel-interactive:hover {
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.16),
+      0 18px 34px -22px oklch(0 0 0 / 0.8);
+  }
+
+  .lf-main .panel-interactive[data-tone="default"] {
+    background-color: oklch(0.27 0.035 245 / 0.5);
+    background-image: linear-gradient(150deg, oklch(0.5 0.07 245 / 0.26) 0%, oklch(0.27 0.03 245 / 0.06) 80%);
+    border-color: oklch(0.7 0.06 245 / 0.26);
+  }
+
+  .lf-main .panel-interactive[data-tone="success"] {
+    background-color: oklch(0.27 0.03 175 / 0.5);
+    background-image: linear-gradient(150deg, oklch(0.52 0.07 170 / 0.26) 0%, oklch(0.27 0.03 175 / 0.06) 80%);
+    border-color: oklch(0.72 0.07 170 / 0.26);
+  }
+
+  .lf-main .panel-interactive[data-tone="warning"] {
+    background-color: oklch(0.3 0.035 85 / 0.5);
+    background-image: linear-gradient(150deg, oklch(0.58 0.08 82 / 0.26) 0%, oklch(0.3 0.03 85 / 0.06) 80%);
+    border-color: oklch(0.76 0.08 84 / 0.26);
+  }
+
+  .lf-main .panel-interactive[data-tone="danger"] {
+    background-color: oklch(0.28 0.04 25 / 0.5);
+    background-image: linear-gradient(150deg, oklch(0.5 0.1 25 / 0.28) 0%, oklch(0.27 0.035 25 / 0.06) 80%);
+    border-color: oklch(0.66 0.1 25 / 0.28);
+  }
+
+  /* ---------- Buttons: same liquid-glass shape, duller colour ---------- */
+  .lf-btn::before {
+    background: linear-gradient(180deg, oklch(1 0 0 / 0.2), oklch(1 0 0 / 0.02));
+    opacity: 0.8;
+  }
+
+  .lf-btn-default {
+    color: oklch(0.97 0.01 180);
+    border-color: oklch(1 0 0 / 0.22);
+    background-color: oklch(0.55 0.08 172);
+    background-image: linear-gradient(180deg, oklch(0.66 0.09 170) 0%, oklch(0.55 0.085 172) 52%, oklch(0.47 0.08 176) 100%);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.3),
+      inset 0 -8px 12px -8px oklch(0.25 0.05 178 / 0.6),
+      0 8px 18px -12px oklch(0.6 0.09 170 / 0.5),
+      0 1px 2px oklch(0 0 0 / 0.3);
+    text-shadow: 0 1px 1px oklch(0 0 0 / 0.25);
+  }
+
+  .lf-btn-default:hover:not(:disabled) {
+    filter: brightness(1.08);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.38),
+      inset 0 -8px 12px -8px oklch(0.25 0.05 178 / 0.6),
+      0 10px 22px -12px oklch(0.65 0.1 170 / 0.6),
+      0 1px 2px oklch(0 0 0 / 0.3);
+  }
+
+  .lf-btn-outline,
+  .lf-btn-secondary {
+    border-color: oklch(1 0 0 / 0.14);
+    background-color: oklch(1 0 0 / 0.045);
+    background-image: linear-gradient(180deg, oklch(1 0 0 / 0.08), oklch(1 0 0 / 0.01));
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.16),
+      0 6px 14px -12px oklch(0 0 0 / 0.7);
+  }
+
+  .lf-btn-outline:hover:not(:disabled),
+  .lf-btn-secondary:hover:not(:disabled) {
+    border-color: oklch(0.72 0.08 170 / 0.4);
+    background-color: oklch(0.62 0.08 170 / 0.1);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.22),
+      0 8px 18px -12px oklch(0.6 0.09 170 / 0.4);
+  }
+
+  .lf-btn-destructive {
+    border-color: oklch(1 0 0 / 0.2);
+    background-color: oklch(0.5 0.13 25);
+    background-image: linear-gradient(180deg, oklch(0.6 0.14 25) 0%, oklch(0.5 0.13 25) 55%, oklch(0.42 0.12 25) 100%);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.26),
+      inset 0 -8px 12px -8px oklch(0.25 0.08 25 / 0.6),
+      0 8px 18px -12px oklch(0.5 0.13 25 / 0.5),
+      0 1px 2px oklch(0 0 0 / 0.3);
+  }
+
+  /* ---------- Pills ---------- */
+  .lf-main span.rounded-full.border[class*="bg-success-soft"] {
+    background-image: linear-gradient(180deg, oklch(0.7 0.09 165 / 0.14), oklch(0.7 0.09 165 / 0.03));
+  }
+
+  .lf-main span.rounded-full.border[class*="bg-warning-soft"] {
+    background-image: linear-gradient(180deg, oklch(0.78 0.09 82 / 0.14), oklch(0.78 0.09 82 / 0.03));
+  }
+
+  .lf-main span.rounded-full.border[class*="bg-danger-soft"] {
+    background-image: linear-gradient(180deg, oklch(0.64 0.12 25 / 0.16), oklch(0.64 0.12 25 / 0.03));
+  }
+
+  /* ---------- Dashboard hero ---------- */
+  .lf-main .panel:has(> .lf-hero) {
+    border-color: oklch(0.75 0.06 178 / 0.2);
+    background-color: oklch(0.21 0.03 192 / 0.66);
+    background-image:
+      radial-gradient(60% 140% at 100% 0%, oklch(0.5 0.07 176 / 0.28), transparent 62%),
+      radial-gradient(45% 120% at 0% 100%, oklch(0.42 0.06 235 / 0.18), transparent 65%),
+      var(--lf-glass-fill);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.12),
+      0 22px 50px -32px oklch(0 0 0 / 0.8);
+  }
+
+  .lf-main .panel:has(> .lf-hero)::after {
+    background: linear-gradient(90deg, transparent, oklch(0.72 0.08 174 / 0.6), transparent);
+    background-size: 200% 100%;
+  }
+
+  /* ---------- Owner bars + progress ---------- */
+  .lf-bar {
+    border-color: oklch(1 0 0 / 0.16);
+  }
+
+  .lf-bar-billed {
+    background-image: linear-gradient(180deg, oklch(0.7 0.09 170), oklch(0.5 0.08 176));
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.3),
+      0 0 12px -6px oklch(0.6 0.09 170 / 0.5);
+  }
+
+  .lf-bar-received {
+    background-image: linear-gradient(180deg, oklch(0.68 0.08 245), oklch(0.48 0.09 250));
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.3),
+      0 0 12px -6px oklch(0.55 0.1 250 / 0.5);
+  }
+
+  .lf-main div.h-1\.5.rounded-full.bg-muted > div {
+    box-shadow: none;
+    background-image: linear-gradient(180deg, oklch(1 0 0 / 0.18), oklch(1 0 0 / 0) 70%);
+  }
+
+  .lf-owner-note {
+    background-image: linear-gradient(90deg, oklch(0.7 0.08 82 / 0.12), oklch(0.7 0.08 82 / 0.03));
+  }
+
+  /* ==========================================================================
+     TIMESHEET: uploaded sheets list, cleaner and calmer
+     ========================================================================== */
+  .lf-ts-steps {
+    padding: 0.45rem;
+    background-image: none;
+    box-shadow: none;
+  }
+
+  .lf-ts-step {
+    padding: 0.32rem 0.75rem 0.32rem 0.55rem;
+    font-size: 0.78rem;
+    background: oklch(1 0 0 / 0.03);
+  }
+
+  .lf-ts-step[data-done="true"] {
+    border-color: oklch(0.7 0.07 168 / 0.3);
+    background-image: linear-gradient(180deg, oklch(0.7 0.08 165 / 0.12), oklch(0.7 0.08 165 / 0.03));
+    box-shadow: none;
+  }
+
+  /* Explanation: plain muted text, not a boxed banner. */
+  .lf-ts-note {
+    margin: 0;
+    padding: 0.65rem 1rem;
+    border: 0;
+    border-bottom: 1px solid oklch(1 0 0 / 0.07);
+    border-radius: 0;
+    background: oklch(1 0 0 / 0.02);
+    line-height: 1.6;
+    color: var(--muted-foreground);
+  }
+
+  .lf-ts-note::before {
+    display: none;
+  }
+
+  .lf-ts-avatar {
+    width: 2rem;
+    height: 2rem;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: oklch(0.9 0.03 175);
+    border-color: oklch(1 0 0 / 0.14);
+    background-image: linear-gradient(160deg, oklch(0.42 0.06 175), oklch(0.32 0.045 190));
+    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.16);
+  }
+
+  .lf-ts-table thead tr {
+    background-image: none;
+    background-color: oklch(1 0 0 / 0.035);
+  }
+
+  .lf-ts-table tbody tr:nth-child(even) {
+    background-color: transparent;
+  }
+
+  .lf-ts-table tbody td {
+    padding-block: 0.8rem;
+    font-size: 0.8rem;
+    vertical-align: top;
+  }
+
+  /* One tidy line for the file name instead of a wall of broken text. */
+  .lf-ts-table td:first-child p[title] {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    word-break: normal;
+  }
+
+  .lf-ts-table td:first-child button {
+    font-size: 0.86rem;
+    font-weight: 600;
+  }
+
+  .lf-main .lf-ts-table tbody tr.lf-ts-row > td:first-child {
+    box-shadow: inset 2px 0 0 oklch(0.66 0.07 168 / 0.8);
+  }
+
+  .lf-main .lf-ts-table tbody tr.lf-ts-row[data-status="needs_review"] > td:first-child {
+    box-shadow: inset 2px 0 0 oklch(0.76 0.09 82 / 0.85);
+  }
+
+  .lf-main .lf-ts-table tbody tr.lf-ts-row[data-status="staff_not_found"] > td:first-child {
+    box-shadow: inset 2px 0 0 oklch(0.6 0.12 25 / 0.85);
+  }
+
+  .lf-ts-row:hover {
+    background-color: oklch(1 0 0 / 0.03) !important;
+  }
+
+  /* Mobile cards */
+  .lf-ts-card {
+    border-color: oklch(1 0 0 / 0.1);
+    background-color: oklch(0.23 0.03 195 / 0.5);
+    background-image: var(--lf-glass-fill);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.09),
+      0 10px 22px -18px oklch(0 0 0 / 0.8);
+  }
+
+  .lf-ts-card::before {
+    width: 3px;
+    background: oklch(0.66 0.07 168);
+  }
+
+  .lf-ts-card[data-status="needs_review"]::before {
+    background: oklch(0.76 0.09 82);
+  }
+
+  .lf-ts-card[data-status="staff_not_found"]::before {
+    background: oklch(0.6 0.12 25);
+  }
+
+  .lf-ts-stats {
+    background-color: oklch(0 0 0 / 0.14);
+  }
+
+  .lf-ts-stats dt {
+    letter-spacing: 0.04em;
+  }
+
+  .lf-ts-stats dd {
+    font-size: 0.88rem;
+    font-weight: 600;
+  }
+
+  /* ==========================================================================
+     LOGIN: one fixed screen (no scrolling either way), softer colours, fade-in
+     ========================================================================== */
+  html:has(.lf-login),
+  body:has(.lf-login) {
+    overflow: hidden;
+    height: 100%;
+  }
+
+  .lf-login {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .lf-login-hero,
+  .lf-login-side {
+    min-height: 0;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .lf-login-bg {
+    background:
+      radial-gradient(70% 60% at 0% 0%, oklch(0.3 0.045 180 / 0.6), transparent 65%),
+      radial-gradient(60% 55% at 100% 100%, oklch(0.27 0.045 235 / 0.45), transparent 65%),
+      linear-gradient(165deg, oklch(0.17 0.022 195), oklch(0.12 0.018 208));
+    animation: lf-fade-in 0.9s ease both;
+  }
+
+  .lf-login-aurora {
+    opacity: 0.3;
+    filter: blur(80px);
+  }
+
+  .lf-login-aurora-a {
+    background: radial-gradient(circle, oklch(0.6 0.08 172 / 0.55), transparent 68%);
+  }
+
+  .lf-login-aurora-b {
+    background: radial-gradient(circle, oklch(0.55 0.09 245 / 0.5), transparent 68%);
+  }
+
+  .lf-login-grid {
+    opacity: 0.7;
+  }
+
+  .lf-login-eyebrow {
+    color: oklch(0.74 0.06 175);
+    font-weight: 600;
+  }
+
+  .lf-login-copy h1 {
+    background: none;
+    -webkit-background-clip: border-box;
+    background-clip: border-box;
+    color: oklch(0.96 0.008 180);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+
+  .lf-login-points li > span {
+    color: oklch(0.76 0.07 172);
+    background-image: linear-gradient(180deg, oklch(1 0 0 / 0.09), oklch(1 0 0 / 0.02));
+    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.14);
+  }
+
+  .lf-login-preview {
+    background-image: linear-gradient(155deg, oklch(1 0 0 / 0.08), oklch(1 0 0 / 0.02));
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.14),
+      0 26px 50px -30px oklch(0 0 0 / 0.8);
+  }
+
+  .lf-login-preview-top b {
+    background: oklch(0.62 0.08 172 / 0.6);
+  }
+
+  .lf-login-preview-bars em {
+    background-image: linear-gradient(180deg, oklch(0.66 0.08 170), oklch(0.48 0.07 176 / 0.7));
+    box-shadow: none;
+  }
+
+  .lf-login-card {
+    background-color: oklch(0.2 0.025 195 / 0.55);
+    background-image: linear-gradient(155deg, oklch(1 0 0 / 0.08), oklch(1 0 0 / 0.015) 60%);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.16),
+      0 36px 80px -38px oklch(0 0 0 / 0.85);
+  }
+
+  .lf-login-lock {
+    color: oklch(0.8 0.07 172);
+    border-color: oklch(0.7 0.07 170 / 0.3);
+    background-image: linear-gradient(180deg, oklch(0.6 0.07 170 / 0.22), oklch(0.6 0.07 170 / 0.06));
+    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.18);
+  }
+
+  .lf-login-logo {
+    color: oklch(0.95 0.01 180);
+    font-weight: 700;
+    border-color: oklch(1 0 0 / 0.2);
+    background-image: linear-gradient(160deg, oklch(0.6 0.08 172), oklch(0.46 0.075 178));
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.3),
+      0 8px 18px -10px oklch(0.55 0.08 172 / 0.6);
+  }
+
+  /* Staged fade-in so the page never pops in or blinks. */
+  .lf-login-hero > *,
+  .lf-login-card {
+    animation: lf-rise 0.75s cubic-bezier(0.22, 0.8, 0.24, 1) both;
+  }
+
+  .lf-login-hero > :nth-child(1) {
+    animation-delay: 0.05s;
+  }
+
+  .lf-login-hero > :nth-child(2) {
+    animation-delay: 0.15s;
+  }
+
+  .lf-login-hero > :nth-child(3) {
+    animation-delay: 0.3s;
+  }
+
+  .lf-login-hero > :nth-child(4) {
+    animation-delay: 0.4s;
+  }
+
+  .lf-login-card {
+    animation-delay: 0.2s;
+  }
+
+  .lf-login-splash {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100%;
+    grid-column: 1 / -1;
+    animation: lf-fade-in 0.5s ease both;
+  }
+
+  @keyframes lf-rise {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 14px, 0);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes lf-fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  /* Short screens: drop the extras so everything still fits without scrolling. */
+  @media (max-height: 760px) {
+    .lf-login-hero {
+      padding: 2rem 2.5rem;
+      gap: 1.25rem;
+    }
+
+    .lf-login-preview {
+      display: none;
+    }
+  }
+
+  @media (max-height: 620px) {
+    .lf-login-points {
+      display: none;
+    }
+
+    .lf-login-card {
+      padding: 1.25rem 1.4rem;
+    }
+
+    .lf-login-lock {
+      display: none;
+    }
+  }
+
+  @media (max-height: 560px) {
+    .lf-login-lead {
+      display: none;
+    }
+
+    .lf-login-secure {
+      display: none;
+    }
+  }
+
+  @media (max-width: 1023px) {
+    .lf-login-side {
+      padding: 1rem;
+    }
+  }
+
+  /* Soft fade when the app opens after login. */
+  .lf-shell {
+    animation: lf-fade-in 0.5s ease both;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lf-login-bg,
+    .lf-login-hero > *,
+    .lf-login-card,
+    .lf-login-splash,
+    .lf-shell {
+      animation: none;
+    }
+  }
+}
+
+
+/* ==========================================================================
+   PHASE 1 FOUNDATIONS (look only, screen only).
+   - IconAction: one 28px round icon button for table rows (edit / neutral / danger).
+   - Filter bars: the FilterBar component gets the same tint as the old :has() rows.
+   - Sidebar: while the capsule expands or collapses AppShell sets
+     data-animating on .lf-shell; the big blur is off for that moment and the
+     page content slides with transform only (no per-frame layout).
+   Nothing here touches @media print, the print CSS files or any document component.
+   ========================================================================== */
+@media screen {
+  /* ---------- IconAction ---------- */
+  .lf-iconact {
+    position: relative;
+    isolation: isolate;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--lf-h-row-action);
+    height: var(--lf-h-row-action);
+    padding: 0;
+    border-radius: 999px;
+    border: 1px solid oklch(1 0 0 / 0.14);
+    background-color: oklch(1 0 0 / 0.045);
+    background-image: linear-gradient(180deg, oklch(1 0 0 / 0.08), oklch(1 0 0 / 0.01));
+    color: oklch(0.86 0.012 190);
+    cursor: pointer;
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.16),
+      0 6px 12px -10px oklch(0 0 0 / 0.7);
+    transition:
+      background-color 0.18s ease,
+      border-color 0.18s ease,
+      color 0.18s ease,
+      box-shadow 0.18s ease,
+      transform 0.15s var(--lf-ease),
+      filter 0.18s ease;
+  }
+
+  .lf-iconact::before {
+    content: "";
+    position: absolute;
+    inset: 1px 1px 50% 1px;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(180deg, oklch(1 0 0 / 0.18), oklch(1 0 0 / 0.02));
+    opacity: 0.8;
+  }
+
+  .lf-iconact svg {
+    width: 0.875rem;
+    height: 0.875rem;
+    flex: none;
+    pointer-events: none;
+  }
+
+  .lf-iconact:hover:not(:disabled) {
+    transform: translateY(-1px);
+    color: oklch(0.97 0.01 190);
+    border-color: oklch(1 0 0 / 0.3);
+    background-color: oklch(1 0 0 / 0.1);
+  }
+
+  .lf-iconact:active:not(:disabled) {
+    transform: translateY(0) scale(0.96);
+    box-shadow: inset 0 2px 5px oklch(0 0 0 / 0.45);
+  }
+
+  .lf-iconact:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  .lf-iconact:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+    filter: saturate(0.5);
+  }
+
+  /* edit: soft teal / blue glass */
+  .lf-iconact[data-tone="edit"] {
+    color: oklch(0.84 0.07 205);
+    border-color: oklch(0.74 0.07 205 / 0.32);
+    background-color: oklch(0.6 0.07 205 / 0.14);
+    background-image: linear-gradient(180deg, oklch(0.72 0.07 205 / 0.18), oklch(0.6 0.07 205 / 0.04));
+  }
+
+  .lf-iconact[data-tone="edit"]:hover:not(:disabled) {
+    color: oklch(0.94 0.04 205);
+    border-color: oklch(0.8 0.08 205 / 0.55);
+    background-color: oklch(0.62 0.08 205 / 0.24);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.22),
+      0 8px 16px -12px oklch(0.6 0.08 205 / 0.55);
+  }
+
+  /* danger: the approved red liquid look, scaled down to a 28px bubble */
+  .lf-iconact[data-tone="danger"] {
+    color: oklch(0.98 0.006 25);
+    border-color: oklch(1 0 0 / 0.2);
+    background-color: oklch(0.5 0.13 25);
+    background-image: linear-gradient(180deg, oklch(0.6 0.14 25) 0%, oklch(0.5 0.13 25) 55%, oklch(0.42 0.12 25) 100%);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.26),
+      inset 0 -6px 9px -6px oklch(0.25 0.08 25 / 0.6),
+      0 6px 12px -9px oklch(0.5 0.13 25 / 0.55),
+      0 1px 2px oklch(0 0 0 / 0.3);
+  }
+
+  .lf-iconact[data-tone="danger"]:hover:not(:disabled) {
+    color: #fff;
+    border-color: oklch(1 0 0 / 0.3);
+    background-color: oklch(0.5 0.13 25);
+    filter: brightness(1.08);
+  }
+
+  .lf-iconact[data-tone="danger"]:active:not(:disabled) {
+    box-shadow: inset 0 2px 5px oklch(0.25 0.1 25 / 0.6);
+  }
+
+  .lf-iconact-wrap {
+    display: inline-flex;
+    border-radius: 999px;
+    cursor: not-allowed;
+  }
+
+  .lf-iconact-wrap:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  /* Tooltip used by IconAction: quiet dark glass instead of the solid accent colour. */
+  .lf-tip {
+    border: 1px solid oklch(1 0 0 / 0.12);
+    background: oklch(0.2 0.02 195 / 0.96);
+    color: oklch(0.93 0.01 190);
+    padding: 0.25rem 0.5rem;
+    font-size: 0.72rem;
+    font-weight: 500;
+    box-shadow: 0 10px 24px -12px oklch(0 0 0 / 0.8);
+  }
+
+  /* Row-action groups stay on one line and share one gap. */
+  .lf-row-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.25rem;
+  }
+
+  /* ---------- FilterBar tint (same as the old panel > div.flex.flex-wrap rows) ---------- */
+  .lf-main .panel > .lf-filterbar {
+    background: oklch(1 0 0 / 0.025);
+    row-gap: 0.5rem;
+  }
+
+  /* ---------- Small and icon buttons share the toolbar height ---------- */
+  .lf-main .lf-export {
+    min-width: 0;
+  }
+
+  /* ---------- Sidebar expand / collapse ---------- */
+  /* Labels fade in again when the sidebar opens. */
+  .lf-brand-text,
+  .lf-group-title,
+  .lf-item-label,
+  .lf-chev,
+  .lf-profile-text,
+  .lf-profile-caret,
+  .lf-profile-out {
+    transition: opacity 0.16s ease 0.04s;
+  }
+
+  .lf-shell[data-animating="true"] {
+    overflow-x: clip;
+  }
+
+  /* No live blur while the capsule moves; it returns when the animation ends. */
+  .lf-shell[data-animating="true"] .lf-sidebar {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    will-change: width;
+  }
+
+  /* The page content slides with transform only. AppShell sets the starting offset inline. */
+  .lf-shell[data-animating="true"] .lf-content {
+    will-change: transform;
+    contain: layout paint;
+    transition: transform var(--lf-sidebar-ms) var(--lf-ease);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lf-sidebar,
+    .lf-shell[data-animating="true"] .lf-content,
+    .lf-brand-text,
+    .lf-group-title,
+    .lf-item-label,
+    .lf-chev,
+    .lf-profile-text,
+    .lf-profile-caret,
+    .lf-profile-out,
+    .lf-iconact {
+      transition: none;
+    }
+  }
+}
+
+
+/* ==========================================================================
+   TIMESHEET CHECK, PHASE 2 (look + layout only, screen only).
+   Built for thousands of sheets: a thin KPI strip, month cards, a dense
+   Excel-like grid that scrolls inside its own area (sticky header + first
+   column), a compact pager, and a compact sheet view with Previous / Next.
+   Calm colours, Inter only, no heavy blur on rows. Print / export untouched.
+   ========================================================================== */
+@media screen {
+  :root {
+    --lf-grid-bg: oklch(0.205 0.024 195);
+    --lf-grid-hover: oklch(0.245 0.028 190);
+    --lf-grid-line: oklch(1 0 0 / 0.06);
+    --lf-ok: oklch(0.78 0.08 165);
+    --lf-warn: oklch(0.82 0.09 85);
+    --lf-bad: oklch(0.72 0.12 25);
+  }
+
+  /* ---------- Page frame: header + rail + KPI + grid fill the screen height ---------- */
+  .lf-tsg-page {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+
+  @media (min-width: 768px) {
+    .lf-tsg-page {
+      height: calc(100dvh - 3.25rem - 1.75rem);
+      min-height: 30rem;
+    }
+  }
+
+  .lf-tsg-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 0.75rem;
+  }
+
+  .lf-tsg-sub {
+    margin-top: 0.1rem;
+    font-size: 0.75rem;
+    color: var(--muted-foreground);
+  }
+
+  .lf-tsg-headtools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .lf-tsg-progress {
+    font-size: 0.72rem;
+    color: var(--muted-foreground);
+  }
+
+  /* ---------- Month cards ---------- */
+  .lf-rail-row {
+    display: flex;
+    min-width: 0;
+    align-items: stretch;
+    gap: 0.6rem;
+  }
+
+  .lf-rail {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    gap: 0.5rem;
+    overflow-x: auto;
+    padding: 0.1rem 0.1rem 0.3rem;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+  }
+
+  .lf-mcard {
+    display: flex;
+    min-width: 8.25rem;
+    flex: 0 0 auto;
+    scroll-snap-align: start;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.3rem;
+    padding: 0.45rem 0.7rem;
+    border: 1px solid oklch(1 0 0 / 0.1);
+    border-radius: 0.9rem;
+    background-color: oklch(0.22 0.026 195 / 0.55);
+    background-image: var(--lf-glass-fill);
+    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.08);
+    text-align: left;
+    cursor: pointer;
+    transition:
+      border-color 0.15s ease,
+      background-color 0.15s ease;
+  }
+
+  .lf-mcard:hover {
+    border-color: oklch(1 0 0 / 0.2);
+    background-color: oklch(0.26 0.03 192 / 0.6);
+  }
+
+  .lf-mcard[data-active="true"] {
+    border-color: oklch(0.7 0.07 170 / 0.45);
+    background-color: oklch(0.3 0.04 178 / 0.5);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.12),
+      0 0 0 1px oklch(0.7 0.07 170 / 0.12);
+  }
+
+  .lf-mcard-open {
+    min-width: 15.5rem;
+  }
+
+  .lf-mcard:focus-visible {
+    outline: 2px solid oklch(0.72 0.08 172 / 0.7);
+    outline-offset: 2px;
+  }
+
+  .lf-mcard-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+  }
+
+  .lf-mcard-title {
+    font-size: 0.8rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .lf-mcard-count {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.02rem 0.45rem;
+    border-radius: 999px;
+    background: oklch(1 0 0 / 0.08);
+    font-size: 0.68rem;
+    font-weight: 600;
+  }
+
+  .lf-mcard-sub {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    overflow: hidden;
+    font-size: 0.68rem;
+    color: var(--muted-foreground);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .lf-mcard-bar {
+    display: flex;
+    height: 0.3rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: oklch(1 0 0 / 0.08);
+  }
+
+  .lf-mcard-bar i {
+    display: block;
+    height: 100%;
+  }
+
+  .lf-mcard-bar i[data-k="ready"] {
+    background: oklch(0.62 0.08 165);
+  }
+
+  .lf-mcard-bar i[data-k="review"] {
+    background: oklch(0.72 0.09 85);
+  }
+
+  .lf-mcard-bar i[data-k="missing"] {
+    background: oklch(0.58 0.12 25);
+  }
+
+  .lf-rail-trailing {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+  }
+
+  @media (max-width: 899px) {
+    .lf-rail-row {
+      flex-direction: column;
+    }
+  }
+
+  .lf-lockbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.35rem 0.7rem;
+    border: 1px solid oklch(1 0 0 / 0.1);
+    border-radius: 0.9rem;
+    background-color: oklch(1 0 0 / 0.03);
+    font-size: 0.75rem;
+  }
+
+  /* ---------- KPI strip ---------- */
+  .lf-kpi {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(8.25rem, 1fr));
+    gap: 0.4rem;
+  }
+
+  @media (max-width: 639px) {
+    .lf-kpi {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .lf-kpi-chip {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.05rem;
+    padding: 0.35rem 0.7rem;
+    border: 1px solid oklch(1 0 0 / 0.1);
+    border-radius: 0.8rem;
+    background-color: oklch(0.22 0.026 195 / 0.55);
+    background-image: var(--lf-glass-fill);
+    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.08);
+    text-align: left;
+  }
+
+  .lf-kpi-label {
+    overflow: hidden;
+    font-size: 0.66rem;
+    color: var(--muted-foreground);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .lf-kpi-value {
+    overflow: hidden;
+    font-family: var(--font-sans);
+    font-size: 0.95rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .lf-kpi-chip[data-tone="success"] .lf-kpi-value {
+    color: var(--lf-ok);
+  }
+
+  .lf-kpi-chip[data-tone="warning"] .lf-kpi-value {
+    color: var(--lf-warn);
+  }
+
+  .lf-kpi-chip[data-tone="danger"] .lf-kpi-value {
+    color: var(--lf-bad);
+  }
+
+  .lf-kpi-chip-btn {
+    cursor: pointer;
+    transition:
+      border-color 0.15s ease,
+      background-color 0.15s ease;
+  }
+
+  .lf-kpi-chip-btn:hover {
+    border-color: oklch(1 0 0 / 0.22);
+    background-color: oklch(0.26 0.03 192 / 0.6);
+  }
+
+  .lf-kpi-chip-btn[data-active="true"] {
+    border-color: oklch(0.7 0.07 170 / 0.5);
+    background-color: oklch(0.3 0.04 178 / 0.5);
+  }
+
+  .lf-kpi-chip-btn:focus-visible {
+    outline: 2px solid oklch(0.72 0.08 172 / 0.7);
+    outline-offset: 2px;
+  }
+
+  /* ---------- Grid panel ---------- */
+  .lf-tsg-panel {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+    flex-direction: column;
+  }
+
+  .lf-main .lf-tsg-toolbar {
+    padding: 0.45rem 0.75rem;
+  }
+
+  .lf-tsg-count {
+    font-size: 0.78rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .lf-tsg-scroll {
+    min-height: 0;
+    flex: 1;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  @media (max-width: 767px) {
+    .lf-tsg-panel {
+      flex: none;
+    }
+
+    .lf-tsg-scroll {
+      overflow: visible;
+    }
+  }
+
+  .lf-tsg-table {
+    width: 100%;
+    min-width: 60rem;
+    table-layout: fixed;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 0.78rem;
+  }
+
+  .lf-tsg-table .lf-c-ni {
+    width: 7.25rem;
+  }
+
+  .lf-tsg-table .lf-c-num {
+    width: 5.25rem;
+  }
+
+  .lf-tsg-table .lf-c-num-s {
+    width: 4.75rem;
+  }
+
+  .lf-tsg-table .lf-c-amt {
+    width: 6.25rem;
+  }
+
+  .lf-tsg-table .lf-c-status {
+    width: 8rem;
+  }
+
+  .lf-tsg-table .lf-c-act {
+    width: 5.5rem;
+  }
+
+  .lf-tsg-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    padding: 0.45rem 0.6rem;
+    border-bottom: 1px solid oklch(1 0 0 / 0.12);
+    background: oklch(0.235 0.028 193);
+    font-size: 0.64rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-align: left;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+    white-space: nowrap;
+  }
+
+  .lf-tsg-table .r {
+    text-align: right;
+  }
+
+  .lf-tsg-table th:first-child,
+  .lf-tsg-table td:first-child {
+    position: sticky;
+    left: 0;
+    padding-left: 0.85rem;
+  }
+
+  .lf-tsg-table thead th:first-child {
+    z-index: 4;
+  }
+
+  .lf-tsg-row > td {
+    height: 2.3rem;
+    padding: 0.2rem 0.6rem;
+    border-bottom: 1px solid var(--lf-grid-line);
+    background: var(--lf-grid-bg);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .lf-tsg-row > td:first-child {
+    z-index: 2;
+    box-shadow: inset 2px 0 0 oklch(0.62 0.07 165 / 0.8);
+  }
+
+  .lf-tsg-row[data-status="needs_review"] > td:first-child {
+    box-shadow: inset 2px 0 0 oklch(0.74 0.09 85 / 0.85);
+  }
+
+  .lf-tsg-row[data-status="staff_not_found"] > td:first-child {
+    box-shadow: inset 2px 0 0 oklch(0.6 0.12 25 / 0.85);
+  }
+
+  .lf-tsg-row {
+    cursor: pointer;
+  }
+
+  .lf-tsg-row:hover > td {
+    background: var(--lf-grid-hover);
+  }
+
+  .lf-tsg-row:focus-visible {
+    outline: none;
+  }
+
+  .lf-tsg-row:focus-visible > td {
+    background: var(--lf-grid-hover);
+    box-shadow: inset 0 1px 0 oklch(0.72 0.08 172 / 0.6), inset 0 -1px 0 oklch(0.72 0.08 172 / 0.6);
+  }
+
+  .lf-tsg-row:focus-visible > td:first-child {
+    box-shadow:
+      inset 2px 0 0 oklch(0.72 0.08 172),
+      inset 0 1px 0 oklch(0.72 0.08 172 / 0.6),
+      inset 0 -1px 0 oklch(0.72 0.08 172 / 0.6);
+  }
+
+  .lf-tsg-table .num,
+  .lf-tsg-mstats .num {
+    font-family: var(--font-sans);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .lf-tsg-ni {
+    color: var(--muted-foreground);
+  }
+
+  .lf-tsg-amt {
+    font-weight: 600;
+  }
+
+  [data-diff="up"] {
+    color: var(--lf-bad);
+  }
+
+  [data-diff="down"] {
+    color: var(--lf-warn);
+  }
+
+  [data-diff="zero"] {
+    color: var(--muted-foreground);
+  }
+
+  .lf-tsg-who {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .lf-tsg-name {
+    min-width: 0;
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+  }
+
+  .lf-tsg-month {
+    flex: none;
+    font-size: 0.68rem;
+    color: var(--muted-foreground);
+  }
+
+  .lf-tsg-avatar {
+    display: inline-flex;
+    width: 1.5rem;
+    height: 1.5rem;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid oklch(1 0 0 / 0.14);
+    border-radius: 999px;
+    background-image: linear-gradient(160deg, oklch(0.42 0.06 175), oklch(0.32 0.045 190));
+    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.16);
+    font-size: 0.56rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    color: oklch(0.9 0.03 175);
+  }
+
+  .lf-tsg-flag {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.2rem;
+    padding: 0.02rem 0.4rem;
+    border: 1px solid oklch(0.76 0.09 85 / 0.3);
+    border-radius: 999px;
+    background: oklch(0.76 0.09 85 / 0.1);
+    font-size: 0.62rem;
+    font-weight: 600;
+    color: var(--lf-warn);
+  }
+
+  .lf-tsg-status > span {
+    padding: 0.04rem 0.5rem;
+    font-size: 0.64rem;
+  }
+
+  .lf-tsg-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.25rem;
+  }
+
+  /* ---------- Phone cards ---------- */
+  .lf-tsg-mlist {
+    display: none;
+    margin: 0;
+    padding: 0.6rem;
+    gap: 0.5rem;
+    list-style: none;
+  }
+
+  @media (max-width: 767px) {
+    .lf-tsg-mlist {
+      display: grid;
+    }
+  }
+
+  .lf-tsg-mcard {
+    position: relative;
+    overflow: hidden;
+    padding: 0.55rem 0.7rem 0.5rem 0.85rem;
+    border: 1px solid oklch(1 0 0 / 0.1);
+    border-radius: 0.9rem;
+    background-color: oklch(0.23 0.028 195 / 0.55);
+    background-image: var(--lf-glass-fill);
+    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.08);
+  }
+
+  .lf-tsg-mcard::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 3px;
+    background: oklch(0.62 0.07 165);
+  }
+
+  .lf-tsg-mcard[data-status="needs_review"]::before {
+    background: oklch(0.74 0.09 85);
+  }
+
+  .lf-tsg-mcard[data-status="staff_not_found"]::before {
+    background: oklch(0.6 0.12 25);
+  }
+
+  .lf-tsg-mhead {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 0.6rem;
+    text-align: left;
+  }
+
+  .lf-tsg-mhead .lf-tsg-avatar {
+    width: 2rem;
+    height: 2rem;
+    font-size: 0.7rem;
+  }
+
+  .lf-tsg-mname {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+  }
+
+  .lf-tsg-mname b {
+    overflow: hidden;
+    font-size: 0.85rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .lf-tsg-mname small {
+    font-size: 0.68rem;
+    color: var(--muted-foreground);
+  }
+
+  .lf-tsg-mstats {
+    display: grid;
+    margin: 0.45rem 0 0.3rem;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.3rem;
+  }
+
+  .lf-tsg-mstats dt {
+    font-size: 0.6rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+  }
+
+  .lf-tsg-mstats dd {
+    margin: 0;
+    overflow: hidden;
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .lf-tsg-mfoot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+  }
+
+  .lf-tsg-flags {
+    display: inline-flex;
+    gap: 0.3rem;
+  }
+
+  /* ---------- Pager ---------- */
+  .lf-tsg-pager {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem 0.75rem;
+    padding: 0.35rem 0.75rem;
+    border-top: 1px solid oklch(1 0 0 / 0.08);
+    border-radius: 0 0 1.15rem 1.15rem;
+    background: oklch(1 0 0 / 0.02);
+    font-size: 0.75rem;
+    color: var(--muted-foreground);
+  }
+
+  .lf-tsg-pager-btns {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .lf-tsg-goto {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .lf-tsg-goto input {
+    width: 3.2rem;
+    height: 1.65rem;
+    border: 1px solid oklch(1 0 0 / 0.14);
+    border-radius: 0.6rem;
+    background: oklch(1 0 0 / 0.05);
+    font-size: 0.75rem;
+    text-align: center;
+    color: var(--foreground);
+  }
+
+  .lf-tsg-goto input:focus-visible {
+    outline: 2px solid oklch(0.72 0.08 172 / 0.7);
+    outline-offset: 1px;
+  }
+
+  .lf-tip {
+    max-width: 22rem;
+    line-height: 1.5;
+    text-wrap: pretty;
+    white-space: normal;
+  }
+
+  /* ==========================================================================
+     SINGLE SHEET VIEW
+     ========================================================================== */
+  .lf-tsd-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 0.75rem;
+  }
+
+  .lf-tsd-title {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  .lf-tsd-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.15rem 0.75rem;
+    margin-top: 0.1rem;
+    font-size: 0.75rem;
+    color: var(--muted-foreground);
+  }
+
+  .lf-tsd-file {
+    max-width: 22rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .lf-tsd-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .lf-tsd-nav {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.15rem 0.3rem;
+    border: 1px solid oklch(1 0 0 / 0.1);
+    border-radius: 999px;
+    background: oklch(1 0 0 / 0.03);
+  }
+
+  .lf-tsd-pos {
+    min-width: 4.2rem;
+    font-size: 0.72rem;
+    text-align: center;
+    color: var(--muted-foreground);
+  }
+
+  .lf-tsd-ident {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.3rem 0.8rem;
+    border: 1px solid oklch(0.7 0.07 168 / 0.22);
+    border-radius: 0.9rem;
+    background: oklch(0.6 0.07 168 / 0.07);
+    font-size: 0.8rem;
+  }
+
+  .lf-tsd-ident-text {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .lf-tsd-scroll {
+    max-height: calc(100dvh - 20rem);
+    min-height: 14rem;
+    overflow: auto;
+    border-radius: 0 0 1.15rem 1.15rem;
+  }
+
+  @media (max-width: 767px) {
+    .lf-tsd-scroll {
+      max-height: none;
+    }
+  }
+
+  .lf-tsd-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    height: 2rem;
+    background: oklch(0.235 0.028 193);
+  }
+
+  .lf-tsd-table tbody tr {
+    height: 2.3rem;
+  }
+
+  .lf-tsd-table td {
+    padding-block: 0.25rem;
+  }
+
+  .lf-tsd-table th,
+  .lf-tsd-table td {
+    padding-inline: 0.5rem;
+  }
+
+  /* Actions stay visible at the right edge even when the table scrolls sideways. */
+  .lf-tsd-table th:last-child,
+  .lf-tsd-table td:last-child {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    background: var(--lf-grid-bg);
+    box-shadow: -10px 0 10px -10px oklch(0 0 0 / 0.6);
+  }
+
+  .lf-tsd-table thead th:last-child {
+    z-index: 3;
+    background: oklch(0.235 0.028 193);
+  }
+
+  .lf-tsd-site {
+    max-width: 8rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .lf-tsd-results {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .lf-tsd-results > span {
+    padding: 0.04rem 0.5rem;
+    font-size: 0.64rem;
+  }
+
+  .lf-tsd-note-cell {
+    max-width: 13rem;
+  }
+
+  .lf-tsd-clamp {
+    max-width: 13rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }

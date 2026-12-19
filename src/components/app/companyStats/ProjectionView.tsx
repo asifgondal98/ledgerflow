@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getPaymentProjection } from "@/lib/actions/companyStats";
-import { SalaryCover } from "./SalaryCover";
+import { addMonths } from "@/lib/companyStats/data";
 import type {
   PaymentProjectionResult,
   ProjectionInvoice,
@@ -69,7 +69,7 @@ export function ProjectionView({ companyId, clientId, months, companyName }: Pro
   }
   return (
     <div aria-busy={q.isFetching} className={cn(q.isFetching && "opacity-60 transition-opacity")}>
-      <ProjectionBody data={q.data} companyName={companyName} months={months} />
+      <ProjectionBody data={q.data} companyName={companyName} />
     </div>
   );
 }
@@ -77,11 +77,9 @@ export function ProjectionView({ companyId, clientId, months, companyName }: Pro
 function ProjectionBody({
   data,
   companyName,
-  months,
 }: {
   data: PaymentProjectionResult;
   companyName: string | null;
-  months: number;
 }) {
   const thisMonth = data.asOf.slice(0, 7);
   const [selected, setSelected] = useState<string>(thisMonth);
@@ -89,6 +87,9 @@ function ProjectionBody({
   const [order, setOrder] = useState<"oldest" | "biggest">("oldest");
 
   const current = data.months.find((m) => m.phase === "current");
+  // The cards show the last complete month: work done and money received in it.
+  const prevMonthKey = addMonths(thisMonth, -1);
+  const prev = data.months.find((m) => m.month === prevMonthKey);
   const received = current?.received ?? 0;
   const stillDue = current?.expected ?? 0;
   const comingThisMonth = round2(received + stillDue);
@@ -140,16 +141,16 @@ function ProjectionBody({
     <div className="space-y-5">
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <SummaryCard
-          label={`Earned in ${monthLabel(thisMonth)}`}
-          value={formatMoney(current?.earned ?? 0)}
-          sublabel="Work billed this month, before VAT"
+          label={`Work done in ${monthLabel(prevMonthKey)}`}
+          value={formatMoney(prev?.earned ?? 0)}
+          sublabel="Billed for that month, before VAT"
           icon={ReceiptText}
           tone="default"
         />
         <SummaryCard
-          label="Received so far this month"
-          value={formatMoney(received)}
-          sublabel="Payments that arrived this month, from any invoice month"
+          label={`Money received in ${monthLabel(prevMonthKey)}`}
+          value={formatMoney(prev?.received ?? 0)}
+          sublabel="Payments that arrived in that month, from any invoice month"
           icon={Wallet}
           tone="success"
         />
@@ -162,7 +163,7 @@ function ProjectionBody({
           title="Unpaid invoices whose due date is later this month"
         />
         <SummaryCard
-          label="Overdue from before"
+          label="Overdue payments stuck"
           value={formatMoney(data.overdueTotal)}
           sublabel={`${countText(data.overdue.length)} invoices past their due date`}
           icon={AlertTriangle}
@@ -290,8 +291,6 @@ function ProjectionBody({
           </TableWrap>
         )}
       </Panel>
-
-      <SalaryCover data={data} months={months} />
 
       <Panel>
         <PanelHeader

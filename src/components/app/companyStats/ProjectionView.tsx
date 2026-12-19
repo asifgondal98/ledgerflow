@@ -8,12 +8,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getPaymentProjection } from "@/lib/actions/companyStats";
-import { addMonths } from "@/lib/companyStats/data";
+import { SalaryCover } from "./SalaryCover";
 import type {
   PaymentProjectionResult,
   ProjectionInvoice,
   ProjectionMonth,
 } from "@/lib/companyStats/data";
+import { addMonths } from "@/lib/companyStats/data";
 import { countText, monthLabel, monthShort } from "@/lib/companyStats/format";
 import { formatDate, formatMoney, round2 } from "@/lib/ledger/calc";
 import { errorMessage } from "@/lib/payroll/queries";
@@ -69,7 +70,7 @@ export function ProjectionView({ companyId, clientId, months, companyName }: Pro
   }
   return (
     <div aria-busy={q.isFetching} className={cn(q.isFetching && "opacity-60 transition-opacity")}>
-      <ProjectionBody data={q.data} companyName={companyName} />
+      <ProjectionBody data={q.data} companyName={companyName} months={months} />
     </div>
   );
 }
@@ -77,9 +78,11 @@ export function ProjectionView({ companyId, clientId, months, companyName }: Pro
 function ProjectionBody({
   data,
   companyName,
+  months,
 }: {
   data: PaymentProjectionResult;
   companyName: string | null;
+  months: number;
 }) {
   const thisMonth = data.asOf.slice(0, 7);
   const [selected, setSelected] = useState<string>(thisMonth);
@@ -291,6 +294,8 @@ function ProjectionBody({
           </TableWrap>
         )}
       </Panel>
+
+      <SalaryCover data={data} months={months} />
 
       <Panel>
         <PanelHeader
